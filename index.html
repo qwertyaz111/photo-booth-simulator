@@ -8,15 +8,15 @@
         :root { --panel-width: 300px; }
         body { margin: 0; font-family: 'Helvetica Neue', Arial, "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif; background: #ffffff; overflow: hidden; }
         
-        /* #ui-panel の更新 */
+        
         #ui-panel {
             position: absolute; 
             top: 10px; 
             left: 10px; 
             width: var(--panel-width);
             max-height: calc(100vh - 20px);
-            max-height: calc(100dvh - 20px); /* 可変ビューポート対応 */
-            background: rgba(255, 255, 255, 0.95); 
+            max-height: calc(100dvh - 20px); 
+            background: #ffffff; 
             padding: 15px; 
             padding-bottom: 40px; 
             border-radius: 15px; 
@@ -45,7 +45,7 @@
             .input-group { padding: 8px; margin-bottom: 5px; }
         }
 
-        /* ヘッダーをパネル上部に固定（スクロールしても上に張り付く） */
+        
         .panel-header { 
             display: flex; 
             justify-content: space-between; 
@@ -53,9 +53,9 @@
             cursor: pointer; 
             user-select: none; 
             gap: 10px; 
-            position: sticky; /* パネル内スクロール時も上に固定 */
-            top: -15px;       /* padding 分を相殺 */
-            background: rgba(255, 255, 255, 0.95);
+            position: sticky; 
+            top: -15px;       
+            background: #ffffff;
             padding: 10px 0;
             margin: -15px -15px 10px -15px;
             padding-left: 15px;
@@ -70,11 +70,11 @@
             background: #eee; 
             padding: 4px 10px; 
             border-radius: 10px; 
-            white-space: nowrap; /* テキストの意図しない改行を防止 */
+            white-space: nowrap; 
         }
         .collapsed #ui-content { display: none; }
 
-        /* 折りたたんだ（閉じた）時の専用スタイル */
+        
         #ui-panel.collapsed {
             max-height: none !important;
             padding: 10px 15px !important;
@@ -84,7 +84,7 @@
         }
 
         @media screen and (max-width: 480px) { 
-            /* スマホ表示で閉じた場合、右端の固定を解除してタイトルサイズへ収める */
+            
             #ui-panel.collapsed { right: auto; }
         }
 
@@ -93,7 +93,7 @@
             margin: 0; 
             color: #333; 
             font-weight: bold; 
-            white-space: nowrap; /* タイトルの改行を防止 */
+            white-space: nowrap; 
         }
         .app-description { font-size: 11px; color: #777; margin-top: 8px; margin-bottom: 5px; line-height: 1.5; text-align: center; }
         
@@ -163,6 +163,11 @@
             z-index: 90; 
             pointer-events: none; 
         }
+    
+        .radio-switch { display: flex; gap: 4px; background: #eee; padding: 3px; border-radius: 8px; margin-bottom: 10px; }
+        .radio-switch label { flex: 1; text-align: center; font-size: 11px; font-weight: bold; padding: 6px 0; border-radius: 6px; cursor: pointer; color: #666; transition: 0.2s; user-select: none; }
+        .radio-switch input { display: none; }
+        .radio-switch input:checked + label { background: white; color: #333; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
     </style>
 </head>
 <body>
@@ -201,9 +206,16 @@
         </div>
 
         <div style="padding: 0 5px;">
-            <div class="anim-controls">
-                <button id="btn-shoot" class="btn-anim active" onclick="setMode('shoot')">📸 撮影ブース</button>
-                <button id="btn-draw" class="btn-anim" onclick="setMode('draw')">🖌️ お絵描きブース</button>
+            <div class="input-group" style="background:#f7f7f7; border-color:#e5e5e5;">
+                <div class="section-header"><strong>ブース設定</strong></div>
+            <div class="radio-switch">
+                <input type="radio" name="boothMode" id="btn-shoot" checked onchange="setMode('shoot')"><label for="btn-shoot">📸 撮影ブース</label>
+                <input type="radio" name="boothMode" id="btn-draw" onchange="setMode('draw')"><label for="btn-draw">🖌️ お絵描きブース</label>
+            </div>
+            <div class="radio-switch" id="drawSide" style="opacity:0.4; pointer-events:none;">
+                <input type="radio" name="drawSide" id="side-left" checked onchange="updateScene();updateDrawPhotos()"><label for="side-left">左のブース</label>
+                <input type="radio" name="drawSide" id="side-right" onchange="updateScene();updateDrawPhotos()"><label for="side-right">右のブース</label>
+            </div>
             </div>
             <button class="switch-btn swap-btn" onclick="swapAB()">⇄ AとBを入れ替える</button>
             <button class="switch-btn" onclick="switchView()">🔄 視点を切り替える</button>
@@ -236,7 +248,7 @@
     let scene, camera, renderer, clock;
     let personA, personB, walkGroup;
     let currentView = '3rd';
-    let rotation = { x: 0, y: 0 }, camDist = 3, isDragging = false, previousTouch = null, initialPinchDist = null;
+    let rotation = { x: 0.08, y: 1.35 }, camDist = 4.2, isDragging = false, previousTouch = null, initialPinchDist = null;
     let currentMode = 'shoot';
 
     let PhotoBoothCamera, PhotoBoothRenderTarget, screenMesh, frontWallMesh;
@@ -302,14 +314,13 @@
             text.innerText = panel.classList.contains('collapsed') ? '開く' : '閉じる';
         };
 
-        // 入力フォームからフォーカスが外れた際に、パネルのスクロール位置を上部へリセットする
         document.querySelectorAll('#ui-panel input, #ui-panel select').forEach(element => {
             element.addEventListener('blur', () => {
                 const panel = document.getElementById('ui-panel');
                 if (panel) {
                     panel.scrollTop = 0;
                 }
-                // iOS Safari等の画面全体のズレ防止策
+
                 window.scrollTo(0, 0);
             });
         });
@@ -320,27 +331,41 @@
 
     function createPhotoBoothBooth() {
         const boothGroup = new THREE.Group();
-        const wallMat = new THREE.MeshPhongMaterial({ color: 0xeeeeee, side: THREE.DoubleSide, transparent: true, opacity: 0.4 });
-        const backWallMat = new THREE.MeshPhongMaterial({ color: 0xdddddd, side: THREE.DoubleSide }); 
-        const greenMat = new THREE.MeshPhongMaterial({ color: 0xaaddaa, side: THREE.DoubleSide }); 
+        const wallMat = new THREE.MeshPhongMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.5 });
+        const backWallMat = new THREE.MeshPhongMaterial({ color: 0xffffff, emissive: 0x555555, side: THREE.DoubleSide }); 
+        const greenMat = new THREE.MeshPhongMaterial({ color: 0x7fc98f, side: THREE.FrontSide }); 
 
         const floor = new THREE.Mesh(new THREE.PlaneGeometry(BOOTH_WIDTH, BOOTH_DEPTH), wallMat);
         floor.rotation.x = Math.PI / 2;
         floor.position.y = 0;
         boothGroup.add(floor);
 
-        const roof = new THREE.Mesh(new THREE.PlaneGeometry(BOOTH_WIDTH, BOOTH_DEPTH), wallMat);
+        const roof = new THREE.Mesh(new THREE.PlaneGeometry(BOOTH_WIDTH, BOOTH_DEPTH), new THREE.MeshPhongMaterial({ color: 0xffffff, emissive: 0x555555, side: THREE.DoubleSide }));
         roof.rotation.x = Math.PI / 2;
         roof.position.y = BOOTH_HEIGHT;
         boothGroup.add(roof);
 
         const backWall = new THREE.Mesh(new THREE.PlaneGeometry(BOOTH_WIDTH, BOOTH_HEIGHT), backWallMat);
-        backWall.position.set(0, BOOTH_HEIGHT / 2, BOOTH_DEPTH / 2);
+        backWall.position.set(0, BOOTH_HEIGHT / 2, BOOTH_DEPTH / 2 - 0.02);
         boothGroup.add(backWall);
 
         frontWallMesh = new THREE.Mesh(new THREE.PlaneGeometry(BOOTH_WIDTH, BOOTH_HEIGHT), greenMat);
         frontWallMesh.position.set(0, BOOTH_HEIGHT / 2, -BOOTH_DEPTH / 2);
         boothGroup.add(frontWallMesh);
+        const outerWall = new THREE.Mesh(new THREE.PlaneGeometry(BOOTH_WIDTH, BOOTH_HEIGHT), new THREE.MeshPhongMaterial({ color: 0xffc7e0, emissive: 0x9a6a80, side: THREE.FrontSide }));
+        outerWall.rotation.y = Math.PI;
+        outerWall.position.set(0, BOOTH_HEIGHT/2, -BOOTH_DEPTH/2 - 0.01);
+        boothGroup.add(outerWall);
+        const frameMat = new THREE.MeshPhongMaterial({ color: 0xffc7e0, emissive: 0x9a6a80 });
+        [-1,1].forEach(side=>{
+            const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.09, BOOTH_HEIGHT, 0.09), frameMat);
+            pillar.position.set(side*(BOOTH_WIDTH/2), BOOTH_HEIGHT/2, -BOOTH_DEPTH/2);
+            boothGroup.add(pillar);
+        });
+        const beam = new THREE.Mesh(new THREE.BoxGeometry(BOOTH_WIDTH+0.09, 0.09, 0.09), frameMat);
+        beam.position.set(0, BOOTH_HEIGHT, -BOOTH_DEPTH/2);
+        boothGroup.add(beam);
+
 
         const leftWall = new THREE.Mesh(new THREE.PlaneGeometry(BOOTH_DEPTH, BOOTH_HEIGHT), wallMat);
         leftWall.rotation.y = Math.PI / 2;
@@ -353,19 +378,22 @@
         boothGroup.add(rightWall);
 
         const addW = 1.8; const addD = 0.7; const addH = 2.3;
-        const addBooth = new THREE.Mesh(new THREE.BoxGeometry(addW, addH, addD), new THREE.MeshPhongMaterial({ color: 0xeeeeee, side: THREE.DoubleSide, transparent: true, opacity: 0.3 }));
-        addBooth.position.set(0, addH / 2, (BOOTH_DEPTH / 2) + (addD / 2));
-        boothGroup.add(addBooth);
 
         const addW2 = 0.9; const addD2 = 1.0; const addH2 = 2.3;
-        const mat2 = new THREE.MeshPhongMaterial({ color: 0xeeeeee, side: THREE.DoubleSide, transparent: true, opacity: 0.3 });
-        const b1 = new THREE.Mesh(new THREE.BoxGeometry(addW2, addH2, addD2), mat2);
+
+        const boothMat = new THREE.MeshPhongMaterial({ color: 0xffe6f2, side: THREE.DoubleSide, transparent: true, opacity: 0.35 });
+        const addBooth = new THREE.Mesh(new THREE.BoxGeometry(addW, addH, addD), new THREE.MeshPhongMaterial({ color: 0xffffff, emissive: 0x555555, side: THREE.DoubleSide }));
+        addBooth.position.set(0, addH / 2, (BOOTH_DEPTH / 2) + (addD / 2));
+        boothGroup.add(addBooth);
+        const b1 = new THREE.Mesh(new THREE.BoxGeometry(addW2, addH2, addD2), boothMat);
         b1.position.set(-addW2/2, addH2 / 2, (BOOTH_DEPTH / 2) + addD + (addD2 / 2));
         boothGroup.add(b1);
-        const b2 = new THREE.Mesh(new THREE.BoxGeometry(addW2, addH2, addD2), mat2);
+        const b2 = new THREE.Mesh(new THREE.BoxGeometry(addW2, addH2, addD2), boothMat);
         b2.position.set(addW2/2, addH2 / 2, (BOOTH_DEPTH / 2) + addD + (addD2 / 2));
         boothGroup.add(b2);
-
+        const divider = new THREE.Mesh(new THREE.BoxGeometry(0.04, addH2, addD2), new THREE.MeshPhongMaterial({ color: 0xffffff, emissive: 0x555555 }));
+        divider.position.set(0, addH2/2, (BOOTH_DEPTH/2)+addD+(addD2/2));
+        boothGroup.add(divider);
         const dispMat = new THREE.MeshBasicMaterial({ color: 0x333333 });
         const dw = 0.53, dh = 0.3;
         const DISPLAY_HEIGHT = 0.8; 
@@ -401,12 +429,45 @@
             group.add(p2);
             return group;
         };
-        const d1 = createTwoPhotoDisplay(-1, PhotoBoothRenderTarget.texture, true);
-        d1.rotation.y = Math.PI / 2;
-        boothGroup.add(d1);
-        const d2 = createTwoPhotoDisplay(1, PhotoBoothRenderTarget.texture, true);
-        d2.rotation.y = -Math.PI / 2;
-        boothGroup.add(d2);
+        const drawZ = (BOOTH_DEPTH/2)+addD+(addD2/2);
+        const drawPanel = new THREE.Mesh(new THREE.BoxGeometry(0.06,0.7,0.95), new THREE.MeshPhongMaterial({ color: 0xffffff, emissive: 0x555555 }));
+        drawPanel.rotation.z = -0.5;
+        drawPanel.position.set(-0.18,1.05,drawZ);
+        boothGroup.add(drawPanel);
+        const drawScreen = new THREE.Mesh(new THREE.BoxGeometry(0.03,0.42,0.62), dispMat);
+        drawScreen.rotation.z = -0.5;
+        drawScreen.position.set(-0.2,1.05,drawZ);
+        boothGroup.add(drawScreen);
+        [-0.16,0.16].forEach(dz=>{
+            const drawPhoto = new THREE.Mesh(new THREE.PlaneGeometry(0.24,0.32), new THREE.MeshBasicMaterial({ map: PhotoBoothRenderTarget.texture }));
+            drawPhoto.quaternion.copy(drawPanel.quaternion).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0,-Math.PI/2,0)));
+            drawPhoto.position.set(-0.22,1.06,drawZ+dz); drawPhoto.userData.drawPhoto=true; drawPhoto.visible=false;
+            boothGroup.add(drawPhoto);
+        });
+        const wedgeShape = new THREE.Shape();
+        wedgeShape.moveTo(-0.35,0); wedgeShape.lineTo(0,0); wedgeShape.lineTo(-0.01,1.36); wedgeShape.lineTo(-0.35,0.74); wedgeShape.closePath();
+        const wedge = new THREE.Mesh(new THREE.ExtrudeGeometry(wedgeShape,{depth:0.92,bevelEnabled:false}), new THREE.MeshPhongMaterial({ color: 0xffffff, emissive: 0x444444 }));
+        wedge.position.z = drawZ-0.46;
+        boothGroup.add(wedge);
+        [-0.42,0.42].forEach(dz=>{
+            const pen = new THREE.Mesh(new THREE.CylinderGeometry(0.012,0.012,0.24,8), new THREE.MeshBasicMaterial({ color: 0x111111 }));
+            pen.rotation.z=-0.5; pen.position.set(-0.24,1.02,drawZ+dz);
+            boothGroup.add(pen);
+            const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(-0.18,1.13,drawZ+dz),new THREE.Vector3(-0.3,0.82,drawZ+dz),new THREE.Vector3(-0.28,0.72,drawZ+dz*0.35)]);
+            boothGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve,20,0.006,6), new THREE.MeshBasicMaterial({ color: 0x666666 })));
+        });
+        const dTarget = new THREE.Object3D();
+        dTarget.position.set(-0.12,1.12,drawZ);
+        boothGroup.add(dTarget);
+        displayPositions.push(dTarget);
+        const mirror = new THREE.Group();
+        boothGroup.children.slice().forEach(m=>{
+            if(m.position && m.position.z>drawZ-0.6 && m.position.z<drawZ+0.6 && m!==divider && m!==b1 && m!==b2){
+                mirror.add(m.clone());
+            }
+        });
+        mirror.scale.x=-1;
+        boothGroup.add(mirror);
 
         const dispW = 0.55;
         const dispH = 0.31;
@@ -426,9 +487,50 @@
 
         const lensMat = new THREE.MeshBasicMaterial({ color: 0x050505 });
         const lens = new THREE.Mesh(new THREE.SphereGeometry(0.02, 16, 16), lensMat);
-        lens.position.copy(CAMERA_POSITION);
+        lens.position.set(0, CAMERA_HEIGHT + 0.12, BOOTH_DEPTH/2 - 0.06);
         boothGroup.add(lens);
 
+        const panel = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.5, 0.08), new THREE.MeshPhongMaterial({ color: 0xffffff, emissive: 0x555555 }));
+        panel.position.set(0, 1.25, BOOTH_DEPTH/2 + 0.08);
+        boothGroup.add(panel);
+        [-1,1].forEach(side=>{
+        });
+        [-1,1].forEach(side=>{
+            const column = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.65, 0.55), new THREE.MeshPhongMaterial({ color: 0xffc7e0, emissive: 0x9a6a80 }));
+            column.position.set(side*0.93, 0.95, 1.0);
+            boothGroup.add(column);
+            const cscreen = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.32, 0.45), new THREE.MeshBasicMaterial({ color: 0x333333 }));
+            cscreen.position.set(side*0.97, 1.45, 1.0);
+            boothGroup.add(cscreen);
+        });
+        const signBox = new THREE.Mesh(new THREE.BoxGeometry(BOOTH_WIDTH+0.1,0.5,3.0), new THREE.MeshPhongMaterial({ color: 0xffffff, emissive: 0x555555 }));
+        signBox.position.set(0, BOOTH_HEIGHT+0.25, -BOOTH_DEPTH/2+1.5); boothGroup.add(signBox);
+        const wallZ = BOOTH_DEPTH/2-0.035;
+        [-1,1].forEach(side=>{
+            const lp = new THREE.Mesh(new THREE.BoxGeometry(0.16,1.06,0.04), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+            lp.position.set(side*0.55,1.35,wallZ-0.005); boothGroup.add(lp);
+        });
+        const topLight = new THREE.Mesh(new THREE.BoxGeometry(1.31,0.13,0.04), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+        topLight.position.set(0,2.05,wallZ-0.005); boothGroup.add(topLight);
+        [...boothGroup.children].forEach(m=>{
+            if(m.isMesh && m.material && m.material.transparent){
+                const eg = new THREE.EdgesGeometry(m.geometry);
+                const pos = eg.attributes.position;
+                const edgeGroup = new THREE.Group();
+                const edgeMat = new THREE.MeshBasicMaterial({ color: 0xffa8cf });
+                for(let i=0;i<pos.count;i+=2){
+                    const a = new THREE.Vector3().fromBufferAttribute(pos,i);
+                    const b = new THREE.Vector3().fromBufferAttribute(pos,i+1);
+                    const len = a.distanceTo(b); if(len<0.001) continue;
+                    const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.008,0.008,len,6), edgeMat);
+                    cyl.position.copy(a).add(b).multiplyScalar(0.5);
+                    cyl.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), b.clone().sub(a).normalize());
+                    edgeGroup.add(cyl);
+                }
+                edgeGroup.position.copy(m.position); edgeGroup.rotation.copy(m.rotation); edgeGroup.scale.copy(m.scale);
+                boothGroup.remove(m); boothGroup.add(edgeGroup);
+            }
+        });
         scene.add(boothGroup);
     }
 
@@ -451,16 +553,16 @@
     }
 
     function setMode(mode) {
-        currentMode = mode;
-        document.getElementById('btn-shoot').classList.toggle('active', mode === 'shoot');
-        document.getElementById('btn-draw').classList.toggle('active', mode === 'draw');
-        updateScene();
+        currentMode = mode; window.updateDrawPhotos();
+        document.getElementById('btn-shoot').checked = mode === 'shoot';
+        document.getElementById('btn-draw').checked = mode === 'draw'; const ds=document.getElementById('drawSide'); ds.style.opacity = mode==='draw' ? '1' : '0.4'; ds.style.pointerEvents = mode==='draw' ? 'auto' : 'none';
+        if(mode==='draw'){ rotation.y=0.7; rotation.x=0.15; camDist=3.2; } updateScene();
     }
 
     function createMannequin(color, heightCm, gender, name, role) {
         const group = new THREE.Group();
         const h = heightCm * 0.01;
-        const bodyMat = new THREE.MeshPhongMaterial({ color: color, transparent: true, opacity: 0.85 });
+        const bodyMat = new THREE.MeshPhongMaterial({ color: color, transparent: true, opacity: 0.85, depthWrite: true });
         const eyeMat = new THREE.MeshBasicMaterial({ color: 0x222222 });
         const headH = h * 0.13, neckH = h * 0.05, torsoH = h * 0.37, legH = h * 0.45;
         const torsoW = (gender === 'male' ? 0.26 : 0.21) * (h/1.7);
@@ -486,6 +588,14 @@
             const eye = new THREE.Mesh(new THREE.SphereGeometry(headH * 0.12, 12, 12), eyeMat);
             eye.position.set(side * (headH * 0.28), headH * 0.5, (headH * 0.7)); 
             headBox.add(eye);
+            const bigEye = new THREE.Mesh(new THREE.SphereGeometry(headH * 0.16, 12, 12), eyeMat);
+            bigEye.position.set(side * (headH * 0.28), headH * 0.52, headH * 0.7);
+            const hi = new THREE.Mesh(new THREE.SphereGeometry(headH * 0.055, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+            hi.position.set(side * (headH * 0.28) + headH * 0.05, headH * 0.57, headH * 0.84);
+            const cheek = new THREE.Mesh(new THREE.SphereGeometry(headH * 0.14, 10, 10), new THREE.MeshBasicMaterial({ color: 0xff8fb8, transparent: true, opacity: 0.55 }));
+            cheek.scale.z = 0.35;
+            cheek.position.set(side * headH * 0.43, headH * 0.36, headH * 0.64);
+            [bigEye,hi,cheek].forEach(m=>{ m.visible=false; m.userData.photoOnly=true; headBox.add(m); });
         });
         const neck = new THREE.Mesh(new THREE.CylinderGeometry(headH*0.3, headH*0.3, neckH, 16), bodyMat);
         neck.position.y = torsoH + (neckH * 0.5); 
@@ -529,6 +639,7 @@
         return group;
     }
 
+    window.updateDrawPhotos = function(){ scene.updateMatrixWorld(true); const right=document.getElementById('side-right').checked; scene.traverse(o=>{ if(o.userData.drawPhoto){ const wx=new THREE.Vector3(); o.getWorldPosition(wx); o.visible = currentMode==='draw' && (right ? wx.x>0 : wx.x<0); } }); };
     function updateScene() {
         const hA = parseFloat(document.getElementById('heightA').value)||158, hB = parseFloat(document.getElementById('heightB').value)||171.5;
         if(personA) walkGroup.remove(personA); if(personB) walkGroup.remove(personB);
@@ -537,11 +648,11 @@
         
         if (currentMode === 'draw') {
             const drawBoothZ = (BOOTH_DEPTH / 2) + 0.7 + 0.5;
-            const boothX = -0.45;
+            const sideSign = document.getElementById('side-right').checked ? 1 : -1; const boothX = sideSign * 0.45;
             const gap = 0.45;
             personA.position.set(boothX, 0, drawBoothZ - gap/2);
             personB.position.set(boothX, 0, drawBoothZ + gap/2);
-            personA.rotation.y = Math.PI / 2; personB.rotation.y = Math.PI / 2;
+            personA.rotation.y = -sideSign * Math.PI / 2; personB.rotation.y = -sideSign * Math.PI / 2;
         } else {
             calculateAutomaticPositions();
             applyPose(personA, personB);
@@ -553,8 +664,7 @@
         }
         walkGroup.add(personA, personB);
         const nA = document.getElementById('nameA').value||'A', nB = document.getElementById('nameB').value||'B';
-        
-        // 現在の視点（AまたはB）に応じた名前を取得し、ラベルのテキストを更新
+
         const myName = (currentView === 'A') ? nA : nB;
         document.getElementById('view-label').innerText = (currentView === '3rd') ? '三人称視点' : (currentView === 'PhotoBooth') ? 'フォトブースカメラ視点' : `${myName} の視点`;
 
@@ -565,7 +675,7 @@
         const hDiff = p.userData.height - other.userData.height;
         let currentBend = 0;
         if (hDiff > 0.05) { 
-            currentBend = Math.min(0.5, hDiff * 2.0); 
+            currentBend = Math.min(0.35, hDiff * 1.4); 
             p.legs.forEach(l => l.rotation.x = -currentBend * 0.8);
             p.spine.rotation.x = currentBend;
             const headDepthOffset = Math.sin(currentBend) * (p.userData.torsoH + p.userData.neckH + p.userData.headH * 0.5);
@@ -580,8 +690,8 @@
     function calculateAutomaticPositions() {
         const gap = 0.05;
         const totalWidth = personA.userData.width + personB.userData.width + gap;
-        targetPosA.set(-(totalWidth / 2) + personA.userData.width / 2, 0, 0);
-        targetPosB.set((totalWidth / 2) - personB.userData.width / 2, 0, 0);
+        targetPosA.set(-(totalWidth / 2) + personA.userData.width / 2, 0, -0.28);
+        targetPosB.set((totalWidth / 2) - personB.userData.width / 2, 0, -0.28);
     }
 
     function clampInsideBooth(p) {
@@ -606,11 +716,12 @@
             personA.headParts.lookAt(targetPos);
             personB.headParts.lookAt(targetPos);
         } else {
-            const cameraDir = new THREE.Vector3(0, 0, -10);
-            personA.headParts.lookAt(cameraDir);
-            personB.headParts.lookAt(cameraDir);
-            personA.headParts.rotation.y += Math.PI + (inwardOffset * Math.sign(personA.position.x));
-            personB.headParts.rotation.y += Math.PI + (inwardOffset * Math.sign(personB.position.x));
+            [personA, personB].forEach(p=>{
+                const pitch = Math.atan2(CAMERA_POSITION.y - p.userData.height * 0.94, 0.91);
+                const desired = new THREE.Quaternion().setFromEuler(new THREE.Euler(-pitch, -inwardOffset * Math.sign(p.position.x), 0));
+                const parentQ = p.headParts.parent.getWorldQuaternion(new THREE.Quaternion());
+                p.headParts.quaternion.copy(parentQ.invert().multiply(desired));
+            });
         }
     }
 
@@ -629,7 +740,22 @@
         tempCanvas.width = width; tempCanvas.height = height;
         tempCanvas.getContext('2d').putImageData(imageData, 0, 0);
         context.scale(1, -1);
+        if ('filter' in context) context.filter = 'brightness(1.12) contrast(0.93) saturate(1.2) blur(1px)';
         context.drawImage(tempCanvas, 0, -height);
+        context.filter = 'none';
+        context.setTransform(1,0,0,1,0,0);
+        if ('filter' in context) {
+            context.globalCompositeOperation = 'screen';
+            context.globalAlpha = 0.45;
+            context.filter = 'blur(14px)';
+            context.drawImage(canvas, 0, 0);
+            context.filter = 'none';
+        }
+        context.globalAlpha = 1;
+        context.globalCompositeOperation = 'screen';
+        context.fillStyle = 'rgba(255,225,240,0.22)';
+        context.fillRect(0,0,width,height);
+        context.globalCompositeOperation = 'source-over';
         const dataUrl = canvas.toDataURL('image/png');
 
         const container = document.createElement('div');
@@ -651,13 +777,6 @@
         img.style.maxHeight = '80%';
         img.style.objectFit = 'contain';
 
-        const msg = document.createElement('div');
-        msg.innerText = 'お絵描き機能は力及ばず断念しました…！😭\n自由に加工して、自分好みにアレンジして楽しんでいただければ幸いです🙆';
-        msg.style.color = '#fff';
-        msg.style.fontSize = '14px';
-        msg.style.marginBottom = '15px';
-        msg.style.textAlign = 'center';
-        msg.style.whiteSpace = 'pre-wrap';
 
         const closeBtn = document.createElement('button');
         closeBtn.innerText = '閉じる';
@@ -670,7 +789,7 @@
         closeBtn.onclick = () => document.body.removeChild(container);
 
         container.appendChild(img);
-        container.appendChild(msg);
+        
         container.appendChild(closeBtn);
         document.body.appendChild(container);
     }
@@ -683,15 +802,22 @@
         personA.headParts.visible = true; personB.headParts.visible = true;
         personA.torso.visible = true; personB.torso.visible = true;
         
+        const camY = Math.max(1.15, Math.min(2.05, ((personA.userData.height + personB.userData.height) / 2) * 0.94));
+        CAMERA_POSITION.y = camY;
+        FIXED_LOOK_AT_TARGET.y = camY - 0.04;
+        PhotoBoothCamera.fov = Math.max(46, Math.min(66, 50 + Math.abs(personA.userData.height - personB.userData.height) * 45));
+        PhotoBoothCamera.updateProjectionMatrix();
         PhotoBoothCamera.position.copy(CAMERA_POSITION);
         PhotoBoothCamera.lookAt(FIXED_LOOK_AT_TARGET);
         
         if (currentMode === 'shoot') {
             const originalMat = frontWallMesh.material;
-            frontWallMesh.material = new THREE.MeshBasicMaterial({ color: 0xffffff });
+            frontWallMesh.material = new THREE.MeshPhongMaterial({ color: 0xffffff, emissive: 0x888888 });
+            [personA, personB].forEach(p=>p.traverse(o=>{ if(o.material && o.material.opacity===0.85) o.material.opacity=1; if(o.userData.photoOnly) o.visible=true; }));
             renderer.setRenderTarget(PhotoBoothRenderTarget);
             renderer.render(scene, PhotoBoothCamera);
             renderer.setRenderTarget(null);
+            [personA, personB].forEach(p=>p.traverse(o=>{ if(o.material && o.material.opacity===1) o.material.opacity=0.85; if(o.userData.photoOnly) o.visible=false; }));
             frontWallMesh.material = originalMat;
         }
 
@@ -739,8 +865,8 @@
 
         c.addEventListener('wheel', e => {
             if (currentView === '3rd') {
-                camDist += e.deltaY * 0.002;
-                camDist = Math.max(0.5, Math.min(10, camDist));
+                camDist += e.deltaY * 0.0012;
+                camDist = Math.max(0.3, Math.min(15, camDist));
             }
         }, { passive: true });
 
@@ -777,7 +903,7 @@
                 );
                 const diff = currentDist - initialPinchDist;
                 camDist -= diff * 0.005;
-                camDist = Math.max(0.5, Math.min(10, camDist));
+                camDist = Math.max(0.3, Math.min(15, camDist));
                 initialPinchDist = currentDist;
             }
         }, { passive: false });
