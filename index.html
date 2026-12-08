@@ -168,6 +168,7 @@
         .radio-switch label { flex: 1; text-align: center; font-size: 11px; font-weight: bold; padding: 6px 0; border-radius: 6px; cursor: pointer; color: #666; transition: 0.2s; user-select: none; }
         .radio-switch input { display: none; }
         .radio-switch input:checked + label { background: white; color: #333; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+    #canvas-container { touch-action: none; }
     </style>
 </head>
 <body>
@@ -213,8 +214,8 @@
                 <input type="radio" name="boothMode" id="btn-draw" onchange="setMode('draw')"><label for="btn-draw">🖌️ お絵描きブース</label>
             </div>
             <div class="radio-switch" id="drawSide" style="opacity:0.4; pointer-events:none;">
-                <input type="radio" name="drawSide" id="side-left" checked onchange="updateScene();updateDrawPhotos()"><label for="side-left">左のブース</label>
-                <input type="radio" name="drawSide" id="side-right" onchange="updateScene();updateDrawPhotos()"><label for="side-right">右のブース</label>
+                <input type="radio" name="drawSide" id="side-left" checked onchange="updateScene();updateDrawPhotos();aimFirstPersonAtDraw()"><label for="side-left">左のブース</label>
+                <input type="radio" name="drawSide" id="side-right" onchange="updateScene();updateDrawPhotos();aimFirstPersonAtDraw()"><label for="side-right">右のブース</label>
             </div>
             </div>
             <button class="switch-btn swap-btn" onclick="swapAB()">⇄ AとBを入れ替える</button>
@@ -249,6 +250,8 @@
     let personA, personB, walkGroup;
     let currentView = '3rd';
     let rotation = { x: 0.08, y: 1.35 }, camDist = 4.2, isDragging = false, previousTouch = null, initialPinchDist = null;
+    let fpYaw = 0, fpPitch = 0;
+    // お絵描きブース一人称の、目線の先からのドラッグずらし
     let currentMode = 'shoot';
 
     let PhotoBoothCamera, PhotoBoothRenderTarget, screenMesh, frontWallMesh;
@@ -303,6 +306,7 @@
         
         window.updateScene = updateScene;
         window.switchView = switchView;
+        window.aimFirstPersonAtDraw = aimFirstPersonAtDraw;
         window.swapAB = swapAB;
         window.shareToX = shareToX;
         window.setMode = setMode;
@@ -472,15 +476,15 @@
         const dispW = 0.55;
         const dispH = 0.31;
         const displayMat = new THREE.MeshBasicMaterial({ color: 0x222222 });
-        const displayOrig = new THREE.Mesh(new THREE.BoxGeometry(dispW, dispH, 0.02), displayMat);
-        displayOrig.position.set(0, CAMERA_HEIGHT - (dispH / 2) - 0.02, (BOOTH_DEPTH / 2) - 0.01);
+        const displayOrig = new THREE.Mesh(new THREE.BoxGeometry(dispW, dispH, 0.03), displayMat); // 厚みのある筐体にして壁から浮かせる
+        displayOrig.position.set(0, CAMERA_HEIGHT - (dispH / 2) - 0.02, (BOOTH_DEPTH / 2) - 0.02); // 他の画面と同じ3cm厚
         boothGroup.add(displayOrig);
 
         const photoH = dispH - 0.04;
         const photoW = photoH * (3 / 4);
         const screenMat = new THREE.MeshBasicMaterial({ map: boothRenderTarget.texture });
         screenMesh = new THREE.Mesh(new THREE.PlaneGeometry(photoW, photoH), screenMat);
-        screenMesh.position.set(0, CAMERA_HEIGHT - (dispH / 2) - 0.02, (BOOTH_DEPTH / 2) - 0.021);
+        screenMesh.position.set(0, CAMERA_HEIGHT - (dispH / 2) - 0.02, (BOOTH_DEPTH / 2) - 0.038); // 筐体の前面に貼る
         screenMesh.rotation.y = Math.PI; 
         screenMesh.scale.x = -1;
         boothGroup.add(screenMesh);
@@ -512,6 +516,8 @@
         });
         const topLight = new THREE.Mesh(new THREE.BoxGeometry(1.31,0.13,0.04), new THREE.MeshBasicMaterial({ color: 0xffffff }));
         topLight.position.set(0,2.05,wallZ-0.005); boothGroup.add(topLight);
+        const ceilLight = new THREE.Mesh(new THREE.BoxGeometry(1.31,0.04,0.5), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+        ceilLight.position.set(0,BOOTH_HEIGHT-0.03,0); boothGroup.add(ceilLight);
         [...boothGroup.children].forEach(m=>{
             if(m.isMesh && m.material && m.material.transparent){
                 const eg = new THREE.EdgesGeometry(m.geometry);
@@ -556,7 +562,7 @@
         currentMode = mode; window.updateDrawPhotos();
         document.getElementById('btn-shoot').checked = mode === 'shoot';
         document.getElementById('btn-draw').checked = mode === 'draw'; const ds=document.getElementById('drawSide'); ds.style.opacity = mode==='draw' ? '1' : '0.4'; ds.style.pointerEvents = mode==='draw' ? 'auto' : 'none';
-        if(mode==='draw'){ rotation.y=0.7; rotation.x=0.15; camDist=3.2; } updateScene();
+        if(mode==='draw' && currentView==='3rd'){ rotation.y=0.7; rotation.x=0.15; camDist=3.2; } updateScene(); if(mode==='draw' && (currentView==='A'||currentView==='B')) aimFirstPersonAtDraw();
     }
 
     function createMannequin(color, heightCm, gender, name, role) {
@@ -668,6 +674,7 @@
         const myName = (currentView === 'A') ? nA : nB;
         document.getElementById('view-label').innerText = (currentView === '3rd') ? '三人称視点' : (currentView === 'PhotoBooth') ? 'フォトブースカメラ視点' : `${myName} の視点`;
 
+        window.updateDrawPhotos();
         document.getElementById('info').innerHTML = `<div class="info-row"><span class="info-label">📏 身長差</span><span class="info-value">${Math.abs(hA-hB).toFixed(1)}<span class="unit">cm</span></span></div>`;
     }
 
@@ -706,15 +713,29 @@
         }
     }
 
+    function drawGazeTarget(person) {
+        const sideSign = document.getElementById('side-right').checked ? 1 : -1;
+        const dz = person && person.userData.role === 'B' ? 0.16 : -0.16; // 自分の写真の位置
+        return new THREE.Vector3(sideSign * 0.12, 1.12, (BOOTH_DEPTH / 2) + 0.7 + 0.5 + dz);
+    }
+    function aimFirstPersonAtDraw() {
+        const self = (currentView === 'A' ? personA : personB);
+        if (!self) return;
+        scene.updateMatrixWorld(true);
+        camera.position.copy(self.eyeOffset.clone().applyMatrix4(self.headParts.matrixWorld));
+        camera.lookAt(drawGazeTarget(self));
+        const euler = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ');
+        rotation.x = euler.x; rotation.y = euler.y; fpYaw = 0; fpPitch = 0;
+    }
     function updateGaze() {
         if (!personA || !personB) return;
         
         const inwardOffset = 0.15;
 
         if (currentMode === 'draw') {
-            const targetPos = displayPositions[0].getWorldPosition(new THREE.Vector3());
-            personA.headParts.lookAt(targetPos);
-            personB.headParts.lookAt(targetPos);
+            const targetPos = drawGazeTarget();
+            personA.headParts.lookAt(drawGazeTarget(personA));
+            personB.headParts.lookAt(drawGazeTarget(personB));
         } else {
             [personA, personB].forEach(p=>{
                 const pitch = Math.atan2(CAMERA_POSITION.y - p.userData.height * 0.94, 0.91);
@@ -814,16 +835,21 @@
             const originalMat = frontWallMesh.material;
             frontWallMesh.material = new THREE.MeshPhongMaterial({ color: 0xffffff, emissive: 0x888888 });
             [personA, personB].forEach(p=>p.traverse(o=>{ if(o.material && o.material.opacity===0.85) o.material.opacity=1; if(o.userData.photoOnly) o.visible=true; }));
+            // 画面メッシュ自身が映り込むとテクスチャが自己参照して市松模様に崩れるため、撮影中は隠す
+            if (screenMesh) screenMesh.visible = false;
             renderer.setRenderTarget(PhotoBoothRenderTarget);
             renderer.render(scene, PhotoBoothCamera);
             renderer.setRenderTarget(null);
+            if (screenMesh) screenMesh.visible = true;
             [personA, personB].forEach(p=>p.traverse(o=>{ if(o.material && o.material.opacity===1) o.material.opacity=0.85; if(o.userData.photoOnly) o.visible=false; }));
             frontWallMesh.material = originalMat;
         }
 
+        if (screenMesh) screenMesh.visible = false;
         renderer.setRenderTarget(boothRenderTarget);
         renderer.render(scene, PhotoBoothCamera);
         renderer.setRenderTarget(null);
+        if (screenMesh) screenMesh.visible = true;
         
         if(currentView === 'A' || currentView === 'B') {
             const self = (currentView === 'A' ? personA : personB);
@@ -848,7 +874,8 @@
             const self = (currentView === 'A' ? personA : personB);
             const eyePos = self.eyeOffset.clone().applyMatrix4(self.headParts.matrixWorld);
             camera.position.copy(eyePos);
-            camera.rotation.set(rotation.x, rotation.y, 0, 'YXZ');
+            if (currentMode === 'draw') { camera.lookAt(drawGazeTarget(self)); camera.rotateOnWorldAxis(new THREE.Vector3(0,1,0), fpYaw); camera.rotateX(fpPitch); } // 最初は目線の先＝画面、ドラッグで見回せる（左右はワールドY軸回りで水平線を保つ）
+            else camera.rotation.set(rotation.x, rotation.y, 0, 'YXZ');
         }
         renderer.render(scene, camera);
     }
@@ -856,8 +883,13 @@
     function setupControls() {
         const c = document.getElementById('canvas-container');
         const move = (dx, dy) => {
-            rotation.y -= dx * 0.005; rotation.x -= dy * 0.005;
-            rotation.x = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, rotation.x));
+            if (currentMode === 'draw' && (currentView === 'A' || currentView === 'B')) {
+                fpYaw -= dx * 0.005; fpPitch -= dy * 0.005;
+                fpPitch = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, fpPitch));
+            } else {
+                rotation.y -= dx * 0.005; rotation.x -= dy * 0.005;
+                rotation.x = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, rotation.x));
+            }
         };
         c.addEventListener('mousedown', () => isDragging = true);
         window.addEventListener('mouseup', () => isDragging = false);
@@ -915,14 +947,7 @@
         
         if (currentView === 'A' || currentView === 'B') {
             if (currentMode === 'draw') {
-                const targetPos = displayPositions[0].getWorldPosition(new THREE.Vector3());
-                camera.position.copy((currentView === 'A' ? personA : personB).eyeOffset.clone().applyMatrix4((currentView === 'A' ? personA : personB).headParts.matrixWorld));
-                camera.lookAt(targetPos);
-                
-                const quaternion = camera.quaternion.clone();
-                const euler = new THREE.Euler().setFromQuaternion(quaternion, 'YXZ');
-                rotation.x = euler.x;
-                rotation.y = euler.y;
+                aimFirstPersonAtDraw();
             } else {
                 rotation.x = 0; rotation.y = Math.PI;
             }
