@@ -256,6 +256,7 @@
     let currentMode = 'shoot';
 
     let PhotoBoothCamera, PhotoBoothRenderTarget, screenMesh, frontWallMesh;
+    const cameraWallParts = []; // 撮影カメラ直前の部品（レンズ・画面・照明）。撮影描画中だけ隠す
     let boothRenderTarget;
     let displayPositions = [];
 
@@ -479,7 +480,7 @@
         const displayMat = new THREE.MeshBasicMaterial({ color: 0x222222 });
         const displayOrig = new THREE.Mesh(new THREE.BoxGeometry(dispW, dispH, 0.03), displayMat); // 厚みのある筐体にして壁から浮かせる
         displayOrig.position.set(0, CAMERA_HEIGHT - (dispH / 2) - 0.02, (BOOTH_DEPTH / 2) - 0.02); // 他の画面と同じ3cm厚
-        boothGroup.add(displayOrig);
+        boothGroup.add(displayOrig); cameraWallParts.push(displayOrig);
 
         const photoH = dispH - 0.04;
         const photoW = photoH * (3 / 4);
@@ -488,12 +489,12 @@
         screenMesh.position.set(0, CAMERA_HEIGHT - (dispH / 2) - 0.02, (BOOTH_DEPTH / 2) - 0.038); // 筐体の前面に貼る
         screenMesh.rotation.y = Math.PI; 
         screenMesh.scale.x = -1;
-        boothGroup.add(screenMesh);
+        boothGroup.add(screenMesh); cameraWallParts.push(screenMesh);
 
         const lensMat = new THREE.MeshBasicMaterial({ color: 0x050505 });
         const lens = new THREE.Mesh(new THREE.SphereGeometry(0.02, 16, 16), lensMat);
         lens.position.set(0, CAMERA_HEIGHT + 0.12, BOOTH_DEPTH/2 - 0.06);
-        boothGroup.add(lens);
+        boothGroup.add(lens); cameraWallParts.push(lens);
 
         const panel = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.5, 0.08), new THREE.MeshPhongMaterial({ color: 0xffffff, emissive: 0x555555 }));
         panel.position.set(0, 1.25, BOOTH_DEPTH/2 + 0.08);
@@ -513,10 +514,10 @@
         const wallZ = BOOTH_DEPTH/2-0.035;
         [-1,1].forEach(side=>{
             const lp = new THREE.Mesh(new THREE.BoxGeometry(0.16,1.06,0.04), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-            lp.position.set(side*0.55,1.35,wallZ-0.005); boothGroup.add(lp);
+            lp.position.set(side*0.55,1.35,wallZ-0.005); boothGroup.add(lp); cameraWallParts.push(lp);
         });
         const topLight = new THREE.Mesh(new THREE.BoxGeometry(1.31,0.13,0.04), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-        topLight.position.set(0,2.05,wallZ-0.005); boothGroup.add(topLight);
+        topLight.position.set(0,2.05,wallZ-0.005); boothGroup.add(topLight); cameraWallParts.push(topLight);
         const ceilLight = new THREE.Mesh(new THREE.BoxGeometry(1.31,0.04,0.5), new THREE.MeshBasicMaterial({ color: 0xffffff }));
         ceilLight.position.set(0,BOOTH_HEIGHT-0.03,0); boothGroup.add(ceilLight);
         [...boothGroup.children].forEach(m=>{
@@ -827,7 +828,18 @@
         const camY = Math.max(1.15, Math.min(2.05, ((personA.userData.height + personB.userData.height) / 2) * 0.94));
         CAMERA_POSITION.y = camY;
         FIXED_LOOK_AT_TARGET.y = camY - 0.04;
-        PhotoBoothCamera.fov = Math.max(46, Math.min(66, 50 + Math.abs(personA.userData.height - personB.userData.height) * 45));
+        const baseFov = Math.max(46, Math.min(66, 50 + Math.abs(personA.userData.height - personB.userData.height) * 45));
+        // 両方大きいと身長差ベースの画角では体幅がはみ出すため、収まる画角を下限にする（通常身長では従来値が勝ち構図は不変）
+        const photoDist = 0.91; // 撮影カメラ(z=0.63)から立ち位置(z=-0.28)まで
+        const totalW = personA.userData.width + personB.userData.width + 0.05;
+        const headSpan = Math.max(
+            Math.abs(-totalW / 2 + personA.userData.width / 2) + personA.userData.height * 0.104,
+            Math.abs(totalW / 2 - personB.userData.width / 2) + personB.userData.height * 0.104) + 0.02;
+        const halfSpan = Math.max(totalW / 2 + 0.08, headSpan); // 腕と頭の張り出し分を含む
+        const widthFov = 2 * Math.atan((halfSpan / photoDist) / 0.75) * 180 / Math.PI; // 写真は縦横比3:4
+        const headTop = Math.max(personA.userData.height, personB.userData.height) * 1.04;
+        const headFov = 2 * (Math.atan2(headTop + 0.03 - camY, photoDist) - Math.atan2(-0.04, CAMERA_POSITION.z) + 0.03) * 180 / Math.PI;
+        PhotoBoothCamera.fov = Math.max(46, Math.min(80, Math.max(baseFov, widthFov, headFov)));
         PhotoBoothCamera.updateProjectionMatrix();
         PhotoBoothCamera.position.copy(CAMERA_POSITION);
         PhotoBoothCamera.lookAt(FIXED_LOOK_AT_TARGET);
@@ -836,21 +848,21 @@
             const originalMat = frontWallMesh.material;
             frontWallMesh.material = new THREE.MeshPhongMaterial({ color: 0xffffff, emissive: 0x888888 });
             [personA, personB].forEach(p=>p.traverse(o=>{ if(o.material && o.material.opacity===0.85) o.material.opacity=1; if(o.userData.photoOnly) o.visible=true; }));
-            // 画面メッシュ自身が映り込むとテクスチャが自己参照して市松模様に崩れるため、撮影中は隠す
-            if (screenMesh) screenMesh.visible = false;
+            // 画面メッシュの自己参照と、身長が大きい時にカメラ直前のレンズ球等が写真を埋めるのを防ぐため、撮影中はカメラ壁部品を隠す
+            cameraWallParts.forEach(m => m.visible = false);
             renderer.setRenderTarget(PhotoBoothRenderTarget);
             renderer.render(scene, PhotoBoothCamera);
             renderer.setRenderTarget(null);
-            if (screenMesh) screenMesh.visible = true;
+            cameraWallParts.forEach(m => m.visible = true);
             [personA, personB].forEach(p=>p.traverse(o=>{ if(o.material && o.material.opacity===1) o.material.opacity=0.85; if(o.userData.photoOnly) o.visible=false; }));
             frontWallMesh.material = originalMat;
         }
 
-        if (screenMesh) screenMesh.visible = false;
+        cameraWallParts.forEach(m => m.visible = false);
         renderer.setRenderTarget(boothRenderTarget);
         renderer.render(scene, PhotoBoothCamera);
         renderer.setRenderTarget(null);
-        if (screenMesh) screenMesh.visible = true;
+        cameraWallParts.forEach(m => m.visible = true);
         
         if(currentView === 'A' || currentView === 'B') {
             const self = (currentView === 'A' ? personA : personB);
