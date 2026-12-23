@@ -961,7 +961,7 @@
 
         c.addEventListener('wheel', e => {
             if (currentView === '3rd') {
-                camDist += e.deltaY * 0.0012;
+                camDist += e.deltaY * 0.002;
                 camDist = Math.max(0.3, Math.min(15, camDist));
             }
         }, { passive: true });
