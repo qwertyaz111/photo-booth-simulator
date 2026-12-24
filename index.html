@@ -593,7 +593,7 @@
 
     function createMannequin(color, heightCm, gender, name, role) {
         const group = new THREE.Group();
-        const h = heightCm * 0.01;
+        const h = heightCm * 0.01 / 1.039; // 頭頂（中心0.935h＋頭球半径0.104h＝1.039h）が入力身長に一致するよう、形・比率そのまま全体を縮める
         const bodyMat = new THREE.MeshPhongMaterial({ color: color, transparent: true, opacity: 0.85, depthWrite: true });
         const eyeMat = new THREE.MeshBasicMaterial({ color: 0x222222 });
         const headH = h * 0.13, neckH = h * 0.05, torsoH = h * 0.37, legH = h * 0.45;
@@ -865,7 +865,7 @@
             Math.abs(totalW / 2 - personB.userData.width / 2) + personB.userData.height * 0.104) + 0.02;
         const halfSpan = Math.max(totalW / 2 + 0.08, headSpan); // 腕と頭の張り出し分を含む
         const widthFov = 2 * Math.atan((halfSpan / photoDist) / 0.75) * 180 / Math.PI; // 写真は縦横比3:4
-        const headTop = Math.max(personA.userData.height, personB.userData.height) * 1.04;
+        const headTop = Math.max(personA.userData.height, personB.userData.height) * 1.039; // モデル高さ×1.039＝入力身長＝頭頂
         const headFov = 2 * (Math.atan2(headTop + 0.03 - camY, photoDist) - Math.atan2(-0.04, CAMERA_POSITION.z) + 0.03) * 180 / Math.PI;
         PhotoBoothCamera.fov = Math.max(46, Math.min(80, Math.max(baseFov, widthFov, headFov)));
         PhotoBoothCamera.updateProjectionMatrix();
