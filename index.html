@@ -293,7 +293,7 @@
     let targetPosA = new THREE.Vector3();
     let targetPosB = new THREE.Vector3();
 
-    const CAMERA_POSITION = new THREE.Vector3(0, CAMERA_HEIGHT, (BOOTH_DEPTH / 2) - 0.02);
+    const CAMERA_POSITION = new THREE.Vector3(0, CAMERA_HEIGHT, (BOOTH_DEPTH / 2) - 0.045); // 見た目のカメラのレンズ位置
     const FIXED_LOOK_AT_TARGET = new THREE.Vector3(0, CAMERA_HEIGHT * 0.9, 0);
 
     function init() {
@@ -376,9 +376,7 @@
         roof.position.y = BOOTH_HEIGHT;
         boothGroup.add(roof);
 
-        const backWall = new THREE.Mesh(new THREE.PlaneGeometry(BOOTH_WIDTH, BOOTH_HEIGHT), backWallMat);
-        backWall.position.set(0, BOOTH_HEIGHT / 2, BOOTH_DEPTH / 2 - 0.02);
-        boothGroup.add(backWall);
+        /* 試作: モニター・照明側の壁の薄い面を削除 */
 
         frontWallMesh = new THREE.Mesh(new THREE.PlaneGeometry(BOOTH_WIDTH, BOOTH_HEIGHT), greenMat);
         frontWallMesh.position.set(0, BOOTH_HEIGHT / 2, -BOOTH_DEPTH / 2);
@@ -500,26 +498,39 @@
         mirror.scale.x=-1;
         boothGroup.add(mirror);
 
-        const dispW = 0.55;
-        const dispH = 0.31;
+        const dispW = 0.95;
+        const dispH = 0.55;
         const displayMat = new THREE.MeshBasicMaterial({ color: 0x222222 });
         const displayOrig = new THREE.Mesh(new THREE.BoxGeometry(dispW, dispH, 0.03), displayMat); // 厚みのある筐体にして壁から浮かせる
-        displayOrig.position.set(0, CAMERA_HEIGHT - (dispH / 2) - 0.02, (BOOTH_DEPTH / 2) - 0.02); // 他の画面と同じ3cm厚
+        displayOrig.position.set(0, CAMERA_HEIGHT - (dispH / 2) - 0.02, (BOOTH_DEPTH / 2) - 0.015); // 他の画面と同じ3cm厚
         boothGroup.add(displayOrig); cameraWallParts.push(displayOrig);
 
         const photoH = dispH - 0.04;
         const photoW = photoH * (3 / 4);
         const screenMat = new THREE.MeshBasicMaterial({ map: boothRenderTarget.texture });
         screenMesh = new THREE.Mesh(new THREE.PlaneGeometry(photoW, photoH), screenMat);
-        screenMesh.position.set(0, CAMERA_HEIGHT - (dispH / 2) - 0.02, (BOOTH_DEPTH / 2) - 0.038); // 筐体の前面に貼る
+        screenMesh.position.set(0, CAMERA_HEIGHT - (dispH / 2) - 0.02, (BOOTH_DEPTH / 2) - 0.033); // 筐体の前面に貼る
         screenMesh.rotation.y = Math.PI; 
         screenMesh.scale.x = -1;
         boothGroup.add(screenMesh); cameraWallParts.push(screenMesh);
 
-        const lensMat = new THREE.MeshBasicMaterial({ color: 0x050505 });
-        const lens = new THREE.Mesh(new THREE.SphereGeometry(0.02, 16, 16), lensMat);
-        lens.position.set(0, CAMERA_HEIGHT + 0.12, BOOTH_DEPTH/2 - 0.06);
-        boothGroup.add(lens); cameraWallParts.push(lens);
+        // カメラらしい形: 本体の箱＋円筒のレンズ筒＋前面のガラス
+        const camY = CAMERA_HEIGHT;
+        const camBody = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.02), new THREE.MeshPhongMaterial({ color: 0x2b2b2b }));
+        camBody.position.set(0, camY, BOOTH_DEPTH/2 - 0.01);
+        boothGroup.add(camBody); cameraWallParts.push(camBody);
+        const lensBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.03, 0.025, 24), new THREE.MeshPhongMaterial({ color: 0x1a1a1a }));
+        lensBarrel.rotation.x = Math.PI / 2;
+        lensBarrel.position.set(0, camY, BOOTH_DEPTH/2 - 0.0325);
+        boothGroup.add(lensBarrel); cameraWallParts.push(lensBarrel);
+        const lensGlass = new THREE.Mesh(new THREE.CircleGeometry(0.02, 24), new THREE.MeshBasicMaterial({ color: 0x1c3d5a }));
+        lensGlass.rotation.y = Math.PI;
+        lensGlass.position.set(0, camY, BOOTH_DEPTH/2 - 0.046);
+        boothGroup.add(lensGlass); cameraWallParts.push(lensGlass);
+        const lensCore = new THREE.Mesh(new THREE.CircleGeometry(0.009, 24), new THREE.MeshBasicMaterial({ color: 0x050505 }));
+        lensCore.rotation.y = Math.PI;
+        lensCore.position.set(0, camY, BOOTH_DEPTH/2 - 0.047);
+        boothGroup.add(lensCore); cameraWallParts.push(lensCore);
 
         const panel = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.5, 0.08), new THREE.MeshPhongMaterial({ color: 0xffffff, emissive: 0x555555 }));
         panel.position.set(0, 1.25, BOOTH_DEPTH/2 + 0.08);
@@ -539,10 +550,10 @@
         const wallZ = BOOTH_DEPTH/2-0.035;
         [-1,1].forEach(side=>{
             const lp = new THREE.Mesh(new THREE.BoxGeometry(0.16,1.06,0.04), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-            lp.position.set(side*0.55,1.35,wallZ-0.005); boothGroup.add(lp); cameraWallParts.push(lp);
+            lp.position.set(side*0.68,1.35,wallZ+0.015); boothGroup.add(lp); cameraWallParts.push(lp);
         });
         const topLight = new THREE.Mesh(new THREE.BoxGeometry(1.31,0.13,0.04), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-        topLight.position.set(0,2.05,wallZ-0.005); boothGroup.add(topLight); cameraWallParts.push(topLight);
+        topLight.position.set(0,2.05,wallZ+0.015); boothGroup.add(topLight); cameraWallParts.push(topLight);
         const ceilLight = new THREE.Mesh(new THREE.BoxGeometry(1.31,0.04,0.5), new THREE.MeshBasicMaterial({ color: 0xffffff }));
         ceilLight.position.set(0,BOOTH_HEIGHT-0.03,0); boothGroup.add(ceilLight);
         [...boothGroup.children].forEach(m=>{
@@ -657,14 +668,23 @@
             anchor.rotation.z = side * (5 * Math.PI / 180);
         });
         group.legs = [];
+        group.knees = [];
         [-1, 1].forEach(side => {
-            const anchor = new THREE.Group(); 
+            // 脚は太もも・すねの2節（合計の長さ・太さは従来通り）。膝を曲げても足裏が床に着くようにする
+            const anchor = new THREE.Group();
             anchor.position.set(side * (torsoW * 0.25), legH, 0);
-            const mesh = new THREE.Mesh(new THREE.BoxGeometry(torsoW*0.4, legH, torsoW*0.4), bodyMat);
-            mesh.position.y = -legH * 0.5; 
-            anchor.add(mesh); 
-            group.add(anchor); 
+            const thigh = new THREE.Mesh(new THREE.BoxGeometry(torsoW*0.4, legH * 0.5, torsoW*0.4), bodyMat);
+            thigh.position.y = -legH * 0.25;
+            anchor.add(thigh);
+            const knee = new THREE.Group();
+            knee.position.y = -legH * 0.5;
+            const shin = new THREE.Mesh(new THREE.BoxGeometry(torsoW*0.4, legH * 0.5, torsoW*0.4), bodyMat);
+            shin.position.y = -legH * 0.25;
+            knee.add(shin);
+            anchor.add(knee);
+            group.add(anchor);
             group.legs.push(anchor);
+            group.knees.push(knee);
         });
         const canvas = document.createElement('canvas'); 
         canvas.width = 512; canvas.height = 128;
@@ -718,30 +738,67 @@
 
     function applyPose(p, other) {
         const hDiff = p.userData.height - other.userData.height;
-        let currentBend = 0;
-        if (hDiff > 0.05) { 
-            currentBend = Math.min(0.35, hDiff * 1.4); 
-            p.legs.forEach(l => l.rotation.x = -currentBend * 0.8);
-            p.spine.rotation.x = currentBend;
-            const headDepthOffset = Math.sin(currentBend) * (p.userData.torsoH + p.userData.neckH + p.userData.headH * 0.5);
-            if (p.userData.role === 'A') targetPosA.z += -headDepthOffset;
-            else targetPosB.z += -headDepthOffset;
-            p.position.y = -(1 - Math.cos(currentBend)) * p.userData.legH;
+        const headTop = p.userData.height * 1.039; // 入力身長＝頭頂
+        const target = (p.userData.role === 'A') ? targetPosA : targetPosB;
+        // 固定カメラにマネキンが合わせる: 高い人は後ろへ下がり、膝を曲げて真っ直ぐ沈む
+        // （全体が斜めに倒れないよう、脚の角度と前かがみは控えめにし、沈み込みと後退で合わせる）
+        const excess = Math.max(0, headTop - 1.70);
+        const crouch = Math.min(0.49, excess * 0.98); // 写真の上端に頭が触れないよう、余白分まで沈む
+        let bend = 0;
+        if (hDiff > 0.05) bend = Math.min(0.35, hDiff * 1.4);
+        bend = Math.min(0.12, bend + excess * 0.10);
+        if (bend > 0 || crouch > 0) {
+            p.spine.rotation.x = bend;
+            // 足裏を床に着けたまま膝を曲げて沈む: 太ももを前へ、すねを後ろへ同じ角度にし、
+            // 腰の高さだけ crouch 分下げる（脚が床に刺さらない）
+            const legH = p.userData.legH;
+            const theta = Math.acos(Math.max(-1, Math.min(1, 1 - crouch / legH)));
+            p.spine.position.y = legH - crouch;
+            p.legs.forEach(l => { l.position.y = legH - crouch; l.rotation.x = -theta; });
+            p.knees.forEach(k => k.rotation.x = theta * 2);
+            if (excess > 0) p.arms.forEach((a, i) => a.rotation.z = (i === 0 ? -1 : 1) * 0.01);
+            const headDepthOffset = Math.sin(bend) * (p.userData.torsoH + p.userData.neckH + p.userData.headH * 0.5);
+            target.z += -headDepthOffset * 0.55 - crouch * 0.16;
+            target.y = 0;
         } else {
-            p.position.y = 0; p.spine.rotation.x = 0; p.legs.forEach(l => l.rotation.x = 0);
+            p.spine.rotation.x = 0; p.spine.position.y = p.userData.legH;
+            p.legs.forEach(l => { l.position.y = p.userData.legH; l.rotation.x = 0; });
+            p.knees.forEach(k => k.rotation.x = 0);
+            // 低い方は背伸びしてカメラに合わせる（最大7cm）
+            target.y = headTop < 1.5 ? Math.min(0.07, (1.5 - headTop) * 0.35) : 0;
         }
     }
 
     function calculateAutomaticPositions() {
-        const gap = 0.05;
-        const totalWidth = personA.userData.width + personB.userData.width + gap;
-        targetPosA.set(-(totalWidth / 2) + personA.userData.width / 2, 0, -0.28);
-        targetPosB.set((totalWidth / 2) - personB.userData.width / 2, 0, -0.28);
+        const widthA = personA.userData.width, widthB = personB.userData.width;
+        const totalWidth0 = widthA + widthB;
+        // 横が見切れないよう、大きい組み合わせでは寄り合う
+        const headA = personA.userData.height * 1.039, headB = personB.userData.height * 1.039;
+        const bigDiff = Math.abs(headA - headB) > 0.4;
+        // 横が見切れないよう大きい組み合わせでは寄り合うが、身長差が大きい時は低い人が隠れないよう間隔を保つ
+        let gap = bigDiff ? 0.08 : (totalWidth0 > 0.55 ? 0.01 : (totalWidth0 > 0.50 ? 0.02 : (Math.max(headA, headB) > 1.9 ? 0.02 : 0.05)));
+        // 頭の半径ぶんも見て、内側の目・チークが重なって潰れない中心距離を確保する（少し触れる程度は残す）
+        const headGap = (headA + headB) * 0.104 - 0.07 - totalWidth0 / 2;
+        gap = Math.min(0.12, Math.max(gap, headGap));
+        const totalWidth = totalWidth0 + gap;
+        // 高い・大きい組み合わせでは後ろへ下がって画角に収まる（かがみ量を減らす分、後退を強める）
+        const maxHead = Math.max(headA, headB);
+        const back = Math.min(0.36, Math.max(0, (maxHead - 1.72) * 0.65) + Math.max(0, (totalWidth0 - 0.50) * 0.55));
+        const zBase = -0.28 - back;
+        targetPosA.set(-(totalWidth / 2) + widthA / 2, 0, zBase);
+        targetPosB.set((totalWidth / 2) - widthB / 2, 0, zBase);
+        if (bigDiff) {
+            // 低い人を少し前・外側へ、高い人を少し後ろへ。低い人が後ろに隠れないようにする
+            const shortT = headA < headB ? targetPosA : targetPosB;
+            const tallT = headA < headB ? targetPosB : targetPosA;
+            shortT.z += 0.06; shortT.x += (headA < headB ? -1 : 1) * Math.min(0.06, Math.abs(headA - headB) * 0.06); // 低い人が高い人の体に隠れない分だけ外へ（見切れない範囲）
+            tallT.z -= 0.03;
+        }
     }
 
     function clampInsideBooth(p) {
         const limitX = (BOOTH_WIDTH / 2) - (p.userData.width * 0.5);
-        const limitZ = (BOOTH_DEPTH / 2) - (p.userData.depth * 0.8);
+        const limitZ = (BOOTH_DEPTH / 2) - (p.userData.depth * 0.5); // 背中がグリーンバックに触れる手前まで下がれる
         if (p.userData.role === 'A') {
             targetPosA.x = Math.max(-limitX, Math.min(limitX, targetPosA.x));
             targetPosA.z = Math.max(-limitZ, Math.min(limitZ - 0.2, targetPosA.z));
@@ -757,18 +814,15 @@
         return new THREE.Vector3(sideSign * 0.12, 1.12, (BOOTH_DEPTH / 2) + 0.7 + 0.5 + dz);
     }
     function aimFirstPersonAtDraw() {
-        const self = (currentView === 'A' ? personA : personB);
-        if (!self) return;
-        scene.updateMatrixWorld(true);
-        camera.position.copy(self.eyeOffset.clone().applyMatrix4(self.headParts.matrixWorld));
-        camera.lookAt(drawGazeTarget(self));
-        const euler = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ');
-        rotation.x = euler.x; rotation.y = euler.y; fpYaw = 0; fpPitch = 0;
+        // 一人称描画は rotation を頭部ローカルの見回し量として使う。
+        // 初期視線は頭が向いている方向（お絵描きパネル）そのもの＝rotation 0。
+        // ここでワールドのオイラー角を入れると二重に回って視線がずれる。
+        rotation.x = 0; rotation.y = 0; fpYaw = 0; fpPitch = 0;
     }
     function updateGaze() {
         if (!personA || !personB) return;
         
-        const inwardOffset = 0.15;
+        const inwardOffset = 0.12; // 写真で若干外向きに見える分、内向きを強める（現行版は0.15）
 
         if (currentMode === 'draw') {
             const targetPos = drawGazeTarget();
@@ -776,8 +830,16 @@
             personB.headParts.lookAt(drawGazeTarget(personB));
         } else {
             [personA, personB].forEach(p=>{
-                const pitch = Math.atan2(CAMERA_POSITION.y - p.userData.height * 0.94, 0.91);
-                const desired = new THREE.Quaternion().setFromEuler(new THREE.Euler(-pitch, -inwardOffset * Math.sign(p.position.x), 0));
+                // 顔の向きは身長やかがみ量で変えず、常に同じ前向きにする。
+                // 親（胴体）の前かがみは parentQ の逆回転で打ち消すので、
+                // かがんで沈んでも俯かず、写真でまっすぐ前を向いて見える。
+                // カメラへ見上げもしない。写真で目が顔の中央に来て、
+                // まっすぐ前を向いて見えるのが基準（158/171.5の写り）。
+                const headWorld = new THREE.Vector3();
+                p.headParts.getWorldPosition(headWorld);
+                const pitch = Math.atan2(CAMERA_POSITION.y - headWorld.y, CAMERA_POSITION.z - headWorld.z) * 0.7; // 現行版と同じ計算だが、写真で若干上向きに見える分だけ弱める
+                const yaw = -inwardOffset * Math.sign(p.position.x); // カメラへ寄せず、まっすぐ前向き＋わずかな内向き
+                const desired = new THREE.Quaternion().setFromEuler(new THREE.Euler(-pitch, yaw, 0, 'YXZ'));
                 const parentQ = p.headParts.parent.getWorldQuaternion(new THREE.Quaternion());
                 p.headParts.quaternion.copy(parentQ.invert().multiply(desired));
             });
@@ -861,12 +923,12 @@
         personA.headParts.visible = true; personB.headParts.visible = true;
         personA.torso.visible = true; personB.torso.visible = true;
         
-        const camY = Math.max(1.15, Math.min(2.05, ((personA.userData.height + personB.userData.height) / 2) * 0.94));
+        const camY = CAMERA_HEIGHT; // 見た目のカメラの高さに固定
         CAMERA_POSITION.y = camY;
-        FIXED_LOOK_AT_TARGET.y = camY - 0.04;
+        FIXED_LOOK_AT_TARGET.y = camY - 0.22; // 固定カメラらしく少し見下ろす構図
         const baseFov = Math.max(46, Math.min(66, 50 + Math.abs(personA.userData.height - personB.userData.height) * 45));
         // 両方大きいと身長差ベースの画角では体幅がはみ出すため、収まる画角を下限にする（通常身長では従来値が勝ち構図は不変）
-        const photoDist = 0.91; // 撮影カメラ(z=0.63)から立ち位置(z=-0.28)まで
+        const photoDist = 0.885; // 撮影カメラ(z=0.605)から立ち位置(z=-0.28)まで
         const totalW = personA.userData.width + personB.userData.width + 0.05;
         const headSpan = Math.max(
             Math.abs(-totalW / 2 + personA.userData.width / 2) + personA.userData.height * 0.104,
@@ -875,7 +937,7 @@
         const widthFov = 2 * Math.atan((halfSpan / photoDist) / 0.75) * 180 / Math.PI; // 写真は縦横比3:4
         const headTop = Math.max(personA.userData.height, personB.userData.height) * 1.039; // モデル高さ×1.039＝入力身長＝頭頂
         const headFov = 2 * (Math.atan2(headTop + 0.03 - camY, photoDist) - Math.atan2(-0.04, CAMERA_POSITION.z) + 0.03) * 180 / Math.PI;
-        PhotoBoothCamera.fov = Math.max(46, Math.min(80, Math.max(baseFov, widthFov, headFov)));
+        PhotoBoothCamera.fov = 54; // 現実の固定カメラらしく画角も固定（身長に合わせて広げない）
         PhotoBoothCamera.updateProjectionMatrix();
         PhotoBoothCamera.position.copy(CAMERA_POSITION);
         PhotoBoothCamera.lookAt(FIXED_LOOK_AT_TARGET);
@@ -955,13 +1017,9 @@
     function setupControls() {
         const c = document.getElementById('canvas-container');
         const move = (dx, dy) => {
-            if (currentMode === 'draw' && (currentView === 'A' || currentView === 'B')) {
-                fpYaw -= dx * 0.005; fpPitch -= dy * 0.005;
-                fpPitch = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, fpPitch));
-            } else {
-                rotation.y -= dx * 0.005; rotation.x -= dy * 0.005;
-                rotation.x = ((typeof currentView === 'undefined' || currentView === '3rd')) ? Math.max(-Math.PI * 0.499, Math.min(Math.PI * 0.499, rotation.x)) : rotation.x;
-            }
+            // お絵描き・撮影とも一人称は rotation で見回す（fpYaw/fpPitch は描画で未使用だった）
+            rotation.y -= dx * 0.005; rotation.x -= dy * 0.005;
+            rotation.x = ((typeof currentView === 'undefined' || currentView === '3rd')) ? Math.max(-Math.PI * 0.499, Math.min(Math.PI * 0.499, rotation.x)) : rotation.x;
         };
         c.addEventListener('mousedown', () => isDragging = true);
         window.addEventListener('mouseup', () => isDragging = false);
